@@ -78,34 +78,58 @@ jobs:
               if not os.path.isfile(rel):
                   continue
               text = open(rel, "r", encoding="utf-8", errors="ignore").read()
-              m = re.search(r'storeFile\s*(?:=|\s)\s*(?:rootProject\.)?file\([\x22\x27]([^\x22\x27]+)[\x22\x27]\)', text)
+              m_dbg = re.search(r'(?:debugConfig|debug)\s*[({][\s\S]{0,600}?\}', text)
+              scope = m_dbg.group(0) if m_dbg else text
+              m = re.search(r'storeFile\s*(?:=|\s)\s*(?:rootProject\.)?file\([\x22\x27]([^\x22\x27]+)[\x22\x27]\)', scope)
               if m:
                   cand = m.group(1).lstrip("./")
                   if not cand.startswith(".."):
                       store_file = cand
-              m = re.search(r'storePassword\s*(?:=|\s)\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]', text)
+              m = re.search(r'storePassword\s*(?:=|\s)\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]', scope)
               if m: store_pass = m.group(1)
-              m = re.search(r'keyAlias\s*(?:=|\s)\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]', text)
+              m = re.search(r'keyAlias\s*(?:=|\s)\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]', scope)
               if m: key_alias = m.group(1)
-              m = re.search(r'keyPassword\s*(?:=|\s)\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]', text)
+              m = re.search(r'keyPassword\s*(?:=|\s)\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]', scope)
               if m: key_pass = m.group(1)
+
+          def ensure_alias(ks_path, spass, alias, kpass):
+              chk = subprocess.run(
+                  ["keytool", "-list", "-keystore", ks_path, "-storepass", spass, "-alias", alias],
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+              )
+              if chk.returncode == 0:
+                  return
+              gen = subprocess.run([
+                  "keytool", "-genkeypair", "-noprompt",
+                  "-keystore", ks_path,
+                  "-storepass", spass,
+                  "-alias", alias,
+                  "-keypass", kpass,
+                  "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
+                  "-dname", "CN=Android Debug,O=Android,C=US"
+              ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              if gen.returncode != 0 and os.path.exists(ks_path):
+                  os.remove(ks_path)
+                  subprocess.run([
+                      "keytool", "-genkeypair", "-noprompt",
+                      "-keystore", ks_path,
+                      "-storepass", spass,
+                      "-alias", alias,
+                      "-keypass", kpass,
+                      "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
+                      "-dname", "CN=Android Debug,O=Android,C=US"
+                  ], check=True)
+
           targets = {store_file, "debug.keystore"}
           if os.path.isdir("app"):
               targets.add("app/debug.keystore")
           for target in targets:
-              if not os.path.exists(target):
-                  parent = os.path.dirname(target)
-                  if parent:
-                      os.makedirs(parent, exist_ok=True)
-                  subprocess.run([
-                      "keytool", "-genkeypair", "-noprompt",
-                      "-keystore", target,
-                      "-storepass", store_pass,
-                      "-alias", key_alias,
-                      "-keypass", key_pass,
-                      "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
-                      "-dname", "CN=Android Debug,O=Android,C=US"
-                  ], check=True)
+              parent = os.path.dirname(target)
+              if parent:
+                  os.makedirs(parent, exist_ok=True)
+              ensure_alias(target, store_pass, key_alias, key_pass)
+              if key_alias != "androiddebugkey":
+                  ensure_alias(target, store_pass, "androiddebugkey", "android")
           PY
           if [ -f "./gradlew" ] && [ -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
             sed -i 's/\r$//' ./gradlew
