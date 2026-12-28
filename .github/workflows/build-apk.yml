@@ -78,16 +78,16 @@ jobs:
               if not os.path.isfile(rel):
                   continue
               text = open(rel, "r", encoding="utf-8", errors="ignore").read()
-              m = re.search(r'storeFiles*(?:=|s)s*(?:rootProject.)?file(["']([^"']+)["'])', text)
+              m = re.search(r'storeFile\s*(?:=|\s)\s*(?:rootProject\.)?file\([\x22\x27]([^\x22\x27]+)[\x22\x27]\)', text)
               if m:
                   cand = m.group(1).lstrip("./")
                   if not cand.startswith(".."):
                       store_file = cand
-              m = re.search(r'storePasswords*(?:=|s)s*["']([^"']+)["']', text)
+              m = re.search(r'storePassword\s*(?:=|\s)\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]', text)
               if m: store_pass = m.group(1)
-              m = re.search(r'keyAliass*(?:=|s)s*["']([^"']+)["']', text)
+              m = re.search(r'keyAlias\s*(?:=|\s)\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]', text)
               if m: key_alias = m.group(1)
-              m = re.search(r'keyPasswords*(?:=|s)s*["']([^"']+)["']', text)
+              m = re.search(r'keyPassword\s*(?:=|\s)\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]', text)
               if m: key_pass = m.group(1)
           targets = {store_file, "debug.keystore"}
           if os.path.isdir("app"):
