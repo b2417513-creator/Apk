@@ -58,16 +58,18 @@ jobs:
       - name: Locate Android Gradle root and build Debug APK
         id: gradle_build
         run: |
-          ROOT=$(find project -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1 | xargs -r dirname)
+          ROOT=$(find project -maxdepth 4 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1 | xargs -r dirname)
           if [ -z "$ROOT" ]; then
-            ROOT=$(find project -maxdepth 3 \( -name "build.gradle" -o -name "build.gradle.kts" \) | head -n 1 | xargs -r dirname)
+            ROOT=$(find project -maxdepth 4 \( -name "build.gradle" -o -name "build.gradle.kts" \) | head -n 1 | xargs -r dirname)
           fi
           if [ -z "$ROOT" ]; then
             echo "Gradle project root not found" >&2
             exit 1
           fi
           cd "$ROOT"
-          if [ -f "./gradlew" ]; then
+          rm -f local.properties
+          if [ -f "./gradlew" ] && [ -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
+            sed -i 's/\r$//' ./gradlew
             chmod +x ./gradlew
             ./gradlew --no-daemon assembleDebug
           else
